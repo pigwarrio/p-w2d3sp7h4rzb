@@ -1,5 +1,5 @@
 import { EX, MUSCLES, AREAS } from '../data/exercises.js';
-import { SESSIONS, PLAN_REV, WEEK } from '../data/program.js';
+import { SESSIONS, PLAN_REV, WEEK, KIT_SWAPS } from '../data/program.js';
 import { MEAL_CHANGES } from '../data/meals.js';
 import { addDays, dow, diffDays } from './dates.js';
 
@@ -65,14 +65,50 @@ export function substitute(id, eq, taken = []) {
   }
   return null;
 }
+
+// ---------- Weight kit ----------
+export const isKit = id => !!EX[id]?.equip.includes('kit');
+// Every weight the owner's own plates can make, lightest first, with the plates that go on each end.
+// Both ends always match. Two dumbbells share the plates, so each plate size is needed four times instead of twice.
+export function kitOptions(kit, hands = 1) {
+  if (!kit || kit.bars < hands) return [];
+  let sets = [[]];
+  for (const [kg, count] of [...kit.plates].sort((a, b) => b[0] - a[0])) sets = sets.flatMap(s => Array.from({ length: Math.floor(count / (2 * hands)) + 1 }, (_, n) => [...s, ...Array(n).fill(kg)]));
+  const by = new Map();
+  for (const ends of sets.filter(s => s.length)) { const load = Math.round((kit.bar + 2 * ends.reduce((t, x) => t + x, 0)) * 100) / 100, old = by.get(load); if (load <= MAX_LOAD && (!old || ends.length < old.length)) by.set(load, ends); }
+  return [...by].map(([load, ends]) => ({ load, ends })).sort((a, b) => a.load - b.load);
+}
+const kitFor = (kit, id) => isKit(id) ? kitOptions(kit, EX[id].hands ?? 1) : [];
+export function nearestKit(kit, id, kg) { const o = kitFor(kit, id); return o.length ? o.reduce((b, x) => Math.abs(x.load - kg) < Math.abs(b.load - kg) ? x : b).load : kg; }
+export const platesFor = (kit, id, load) => kitFor(kit, id).find(o => o.load === load)?.ends ?? null;
+// The next weight up (dir 1) or down (dir -1). Kit weights follow the plates, everything else moves by half a kilo.
+export function stepLoad(kit, id, load, dir) {
+  const o = kitFor(kit, id); if (!o.length) return Math.max(0, load + .5 * dir);
+  return (dir > 0 ? o.find(x => x.load > load) : o.findLast(x => x.load < load))?.load ?? load;
+}
+// One-for-one changes that bring the kit into the plan. The rest of the plan, sets and rests stay.
+export const kitPlan = st => !st.kit || !st.equipment.kit ? [] : Object.values(st.plan.sessions).filter(s => s.kind !== 'light').flatMap(s => s.items.flatMap(i => {
+  const to = KIT_SWAPS[i.ex]; if (!to || !canDo(to, st.equipment) || st.paused[to] || st.paused[i.ex] || s.items.some(x => x.ex === to) || !kitFor(st.kit, to).length) return [];
+  return [{ sid: s.id, ex: i.ex, to, set: EX[i.ex].load ? { ex: to, load: nearestKit(st.kit, to, i.load ?? 3) } : { ex: to, ...targetFor(to, st.kit) } }];
+}));
+export function useKit(st, now) { const l = kitPlan(st); for (const c of l) Object.assign(st.plan.sessions[c.sid].items.find(i => i.ex === c.ex), c.set, { since: now }); return l; }
+// After the parts are corrected, planned kit weights move to the nearest one the plates can make.
+export function fitKit(st) { for (const s of Object.values(st.plan.sessions)) for (const i of s.items) if (isKit(i.ex) && i.load != null) i.load = nearestKit(st.kit, i.ex, i.load); }
+export const cleanKit = k => {
+  if (!k || !Array.isArray(k.plates)) return null;
+  const ok = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b, plates = k.plates.filter(p => Array.isArray(p) && ok(p[0], .25, 10) && ok(p[1], 1, 20) && Number.isInteger(p[1])).map(p => [p[0], p[1]]);
+  return plates.length && plates.length <= 6 && ok(k.bar, 0, 5) && (k.bars === 1 || k.bars === 2) ? { plates, bar: k.bar, bars: k.bars } : null;
+};
+
 export const alternatives = (id, st, taken = []) => {
   const e = EX[id]; if (!e) return [];
   const direct = [...e.alts, e.easier, e.harder];
   const same = Object.values(EX).filter(x => x.pattern === e.pattern).map(x => x.id);
   return [...new Set([...direct, ...same])].filter(x => x && x !== id && canDo(x, st.equipment) && !taken.includes(x) && !st.paused[x]);
 };
-export const targetFor = id => {
+export const targetFor = (id, kit = null) => {
   const e = EX[id];
+  if (isKit(id)) return { min: 8, max: 12, load: nearestKit(kit, id, 3) };
   if (e.type === 'hold') return { min: e.level > 2 ? 10 : 15, max: e.level > 2 ? 25 : 30, load: null };
   if (id === 'chin_up_negative' || id === 'chin_up') return { min: 2, max: 5, load: null };
   return { min: e.level > 2 ? 5 : 8, max: e.level > 2 ? 8 : 12, load: e.load ? 2 : null };
@@ -88,7 +124,8 @@ export function buildItems(st, sid, { short = false, lighter = false } = {}) {
     if (!canDo(it.ex, st.equipment)) {
       const alt = substitute(it.ex, st.equipment, [...planned, ...Object.keys(st.paused), ...out.map(i => i.ex)]);
       if (!alt) continue;
-      item = { ...item, ex: alt, ...targetFor(alt) };
+      item = { ...item, ex: alt, ...targetFor(alt, st.kit) };
+      if (EX[it.ex].load && EX[alt].load && it.load) item.load = isKit(alt) ? nearestKit(st.kit, alt, it.load) : it.load; // same weight, other tool
     }
     if (short) item.sets = Math.min(2, item.sets);
     if (lighter) item.sets = Math.max(1, item.sets - 1);
@@ -119,10 +156,39 @@ export function startWorkout(st, sid, date, now, opts = {}) {
   });
   return { sid, date, startedAt: now, pausedMs: 0, pausedAt: null, idx: 0, items, note: '', short: !!opts.short, lighter: !!opts.lighter };
 }
-export function swapActive(active, idx, ex) {
-  const it = active.items[idx], t = targetFor(ex), n = it.target.sets;
-  active.items[idx] = { ...it, ex, target: { sets: n, ...t }, sets: Array.from({ length: n }, () => ({ reps: t.min, load: EX[ex].load ? (t.load ?? 0) : null, done: false })), difficulty: null, form: null, pain: false };
+export function swapActive(active, idx, ex, kit = null) {
+  const it = active.items[idx], t = targetFor(ex, kit), n = it.target.sets;
+  active.items[idx] = { ...it, ex, target: { sets: n, ...t }, sets: Array.from({ length: n }, () => ({ reps: t.min, load: EX[ex].load ? (t.load ?? 0) : null, done: false })), difficulty: null, form: null, pain: false, skipped: false };
 }
+
+// ---------- Guided flow ----------
+// The saved workout always points at the next set, even while resting. Closing the app loses nothing.
+export const openSet = it => it.sets.findIndex(s => !s.done);
+const open = it => !it.skipped && openSet(it) >= 0;
+// Stay on this exercise while it has sets left, then go forward, then back to any that were jumped over. Past the end means summary.
+export function advance(a) {
+  const n = a.items.length; if (a.idx < n && open(a.items[a.idx])) return a.idx;
+  for (let k = 1; k < n; k++) { const j = (a.idx + k) % n; if (open(a.items[j])) return j; }
+  return n;
+}
+export function completeSet(a, now, withRest = true) {
+  const i = a.idx, it = a.items[i], k = it ? openSet(it) : -1; if (k < 0 || !it.sets[k].reps) return false;
+  it.sets[k].done = true; a.last = { i, k }; a.holdAt = null; a.side1 = null; a.idx = advance(a);
+  a.rest = withRest && a.idx < a.items.length ? { total: it.rest, endsAt: now + it.rest * 1000, left: null, from: i } : null;
+  return true;
+}
+export function undoSet(a) { const l = a.last, s = a.items[l?.i]?.sets[l.k]; if (!s?.done) return false; s.done = false; a.idx = l.i; a.rest = null; a.last = null; return true; }
+export function skipExercise(a) { a.items[a.idx].skipped = true; a.holdAt = null; a.side1 = null; a.rest = null; a.idx = advance(a); }
+export function jumpTo(a, k) { a.idx = k; if (a.items[k]) a.items[k].skipped = false; a.holdAt = null; a.side1 = null; a.rest = null; }
+// Rest runs on the clock, not on ticks, so it stays right while the app is minimised or closed.
+export const restMs = (r, now) => r.left != null ? r.left * 1000 : Math.max(0, r.endsAt - now);
+export function extendRest(r, sec) { if (r.left != null) r.left += sec; else r.endsAt += sec * 1000; r.total += sec; }
+// Ends a finished rest. Returns how late it was noticed in ms, or null while it is still running.
+export function settleRest(a, now) { const r = a.rest; if (!r || r.left != null || r.endsAt > now) return null; a.rest = null; return now - r.endsAt; }
+// Time away from the app for over 20 minutes is not training time.
+const AWAY = 12e5;
+export function touch(a, now) { if (!a.pausedAt && a.touched && now - a.touched > AWAY) a.pausedMs += now - a.touched; a.touched = now; }
+
 export const elapsed = (a, now) => Math.max(0, (a.pausedAt ?? now) - a.startedAt - a.pausedMs);
 export function finishWorkout(st, now) {
   const a = st.active; if (!a) return null;
@@ -167,7 +233,7 @@ export function rebalance(sessions) {
 }
 
 // ---------- Recommendations ----------
-const MAX_LOAD = 15;
+const MAX_LOAD = 15, BIG_STEP = .25;
 export const nextLoad = kg => kg + Math.max(0.5, Math.floor(kg * 0.1 * 2) / 2);
 const history = (st, item) => st.logs.filter(l => !isLight(st, l.sid) && l.finishedAt > (item.since ?? 0))
   .sort((a, b) => b.finishedAt - a.finishedAt)
@@ -211,16 +277,22 @@ export function recommendations(st, today) {
     if (h[0].item.difficulty === 5 || (h.length > 1 && under(h[0], it) && under(h[1], it))) {
       const why = h[0].item.difficulty === 5 ? 'You rated it 5 out of 5 last time.' : `You were under ${it.min} on most sets in your last two sessions.`;
       const to = e.easier && canDo(e.easier, st.equipment) && !taken.includes(e.easier) && !st.paused[e.easier] ? e.easier : null;
-      if (e.load && it.load > 2) add({ id: 'down:' + key, kind: 'training', title: `${e.name}: use less weight`, why: `${why} Dropping from ${it.load} to ${Math.max(1, it.load - 1)} kg keeps your form clean.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { load: Math.max(1, it.load - 1) } }, label: 'Accept' });
-      else if (to) add({ id: 'down:' + key, kind: 'training', title: `Switch ${e.name} to ${EX[to].name}`, why: `${why} The easier version builds the same movement.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { ex: to, ...targetFor(to) } }, label: 'Accept' });
+      const lower = isKit(it.ex) && st.kit ? stepLoad(st.kit, it.ex, it.load, -1) : Math.max(1, it.load - 1);
+      if (e.load && it.load > 2 && lower < it.load) add({ id: 'down:' + key, kind: 'training', title: `${e.name}: use less weight`, why: `${why} Dropping from ${it.load} to ${lower} kg keeps your form clean.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { load: lower } }, label: 'Accept' });
+      else if (to) add({ id: 'down:' + key, kind: 'training', title: `Switch ${e.name} to ${EX[to].name}`, why: `${why} The easier version builds the same movement.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { ex: to, ...targetFor(to, st.kit) } }, label: 'Accept' });
       else { const min = Math.max(e.type === 'hold' ? 5 : 3, it.min - (e.type === 'hold' ? 5 : 2)); if (min < it.min) add({ id: 'down:' + key, kind: 'training', title: `${e.name}: aim for fewer`, why: `${why} A lower target lets you finish every set well.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { min, max: Math.max(min + 2, it.max - 2) } }, label: 'Accept' }); }
       continue;
     }
     if (poor || h.length < 2 || !topped(h[0], it) || !topped(h[1], it)) continue;
     const why = `You hit the top of the range on every set in two sessions in a row, with difficulty 3 or lower.`;
     const cur = Math.min(...h[0].item.sets.map(x => x.load ?? 0));
-    if (e.load && cur > 0 && nextLoad(cur) <= MAX_LOAD) add({ id: 'up:' + key, kind: 'training', title: `${e.name}: ${cur} to ${nextLoad(cur)} kg`, why: `${why} A small step is enough.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { load: nextLoad(cur) } }, label: 'Accept' });
-    else if (e.harder && canDo(e.harder, st.equipment) && !taken.includes(e.harder) && !st.paused[e.harder]) add({ id: 'up:' + key, kind: 'training', title: `Move up to ${EX[e.harder].name}`, why: `${why} The target range starts lower because it is harder.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { ex: e.harder, ...targetFor(e.harder) } }, label: 'Accept' });
+    // Plates allow only certain weights. When the next one is a big jump, earn it with more reps first, then start the range again.
+    const up = isKit(it.ex) && st.kit ? stepLoad(st.kit, it.ex, cur, 1) : null;
+    if (up > cur) {
+      if ((up - cur) / cur > BIG_STEP && it.max < 15) add({ id: 'up:' + key, kind: 'training', title: `${e.name}: aim for ${it.min + 2} to ${it.max + 2}`, why: `${why} The next weight your plates can make is ${up} kg, which is a big step, so build a few more reps first.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { min: it.min + 2, max: it.max + 2 } }, label: 'Accept' });
+      else add({ id: 'up:' + key, kind: 'training', title: `${e.name}: ${cur} to ${up} kg`, why: `${why} This is the next weight your plates can make.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { load: up, ...(it.max > 12 ? { min: 8, max: 12 } : {}) } }, label: 'Accept' });
+    } else if (e.load && up == null && cur > 0 && nextLoad(cur) <= MAX_LOAD) add({ id: 'up:' + key, kind: 'training', title: `${e.name}: ${cur} to ${nextLoad(cur)} kg`, why: `${why} A small step is enough.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { load: nextLoad(cur) } }, label: 'Accept' });
+    else if (e.harder && canDo(e.harder, st.equipment) && !taken.includes(e.harder) && !st.paused[e.harder]) add({ id: 'up:' + key, kind: 'training', title: `Move up to ${EX[e.harder].name}`, why: `${why} The target range starts lower because it is harder.`, action: { type: 'edit', sid: s.id, ex: it.ex, set: { ex: e.harder, ...targetFor(e.harder, st.kit) } }, label: 'Accept' });
     else { const cap = e.type === 'hold' ? 60 : 20, step = e.type === 'hold' ? 5 : 2; if (it.max + step <= cap) add({ id: 'up:' + key, kind: 'training', title: `${e.name}: aim for ${it.min + step} to ${it.max + step}`, why, action: { type: 'edit', sid: s.id, ex: it.ex, set: { min: it.min + step, max: it.max + step } }, label: 'Accept' }); }
   }
 
@@ -230,9 +302,9 @@ export function recommendations(st, today) {
   const pd = all.find(([, i]) => i.ex === 'floor_pulldown');
   if (st.equipment.pullup_bar && pd && !has('chin_up') && !has('chin_up_negative') && !st.paused.chin_up_negative)
     add({ id: 'equip:bar', kind: 'training', title: 'Add slow chin-up lowering', why: 'You now have a mounted pull-up bar. This builds pull-ups faster than the floor version.', action: { type: 'edit', sid: pd[0], ex: 'floor_pulldown', set: { ex: 'chin_up_negative', ...targetFor('chin_up_negative') } }, label: 'Accept' });
-  const br = all.find(([, i]) => i.ex === 'backpack_row');
-  if (st.equipment.kit && st.equipment.chair && br && !has('dumbbell_row') && !st.paused.dumbbell_row)
-    add({ id: 'equip:kit', kind: 'training', title: 'Row with a dumbbell', why: 'You now have the weight kit, which is easier to hold than a backpack. Keep the same weight at first.', action: { type: 'edit', sid: br[0], ex: 'backpack_row', set: { ex: 'dumbbell_row' } }, label: 'Accept' });
+  if (!st.kit) add({ id: 'kit:setup', kind: 'training', title: 'Set up your weight kit', why: 'If you have the 15 kg kit, check its plates once. The app then plans weights you can really build and shows what goes on each end.', action: { type: 'open', to: 'kit' }, label: 'Check my kit' });
+  const kp = kitPlan(st);
+  if (kp.length) add({ id: 'kit:plan', kind: 'training', title: 'Train with your weight kit', why: `${kp.map(c => `${EX[c.to].name} (${c.set.load} kg${EX[c.to].hands === 2 ? ' in each hand' : ''}) for ${EX[c.ex].name.toLowerCase()}`).join(', ')}. Sets and rest days stay the same, and so do your push-ups and other bodyweight work.`, action: { type: 'kit' }, label: 'Accept' });
   const order = { safety: 0, recovery: 1, schedule: 2, training: 3, meals: 4 };
   return out.sort((a, b) => order[a.kind] - order[b.kind]);
 }
@@ -243,6 +315,7 @@ export function applyRecommendation(st, rec, today, now) {
   if (a?.type === 'lighter') st.lighter[a.date] = true;
   if (a?.type === 'move') { const err = moveSession(st, a.from, a.to, today); if (err) return err; }
   if (a?.type === 'balance') { rebalance(st.plan.sessions); setWeekMap(st, addLight(st.plan.weeks.at(-1).map), today); updateMeals(st.meals.week); st.plan.rev = PLAN_REV; }
+  if (a?.type === 'kit') useKit(st, now);
   if (a?.type === 'skip') st.skips[a.date] = true;
   if (a?.type === 'edit') {
     const it = st.plan.sessions[a.sid]?.items.find(i => i.ex === a.ex); if (!it) return 'That exercise is no longer in your plan.';
@@ -287,6 +360,8 @@ export function restedAreas(st, now) {
 }
 // Best logged value. A weight counts only with 8 or more reps.
 export const bestOf = (st, ex, kind) => Math.max(0, ...st.logs.flatMap(l => l.items.filter(i => i.ex === ex && !i.pain && i.form !== 'poor').flatMap(i => i.sets.map(s => kind === 'load' ? (s.reps >= 8 ? s.load ?? 0 : 0) : s.reps))));
+// The kit version of a movement counts toward the same strength step. Shows the version that is in the plan.
+export function milestone(st, ex, kind) { const k = kind === 'load' ? KIT_SWAPS[ex] : null, inPlan = Object.values(st.plan.sessions).some(s => s.items.some(i => i.ex === k)); return { ex: inPlan ? k : ex, best: Math.max(bestOf(st, ex, kind), k ? bestOf(st, k, kind) : 0) }; }
 export const exerciseSeries = (st, ex) => [...st.logs].sort((a, b) => a.finishedAt - b.finishedAt).flatMap(l => {
   const i = l.items.find(x => x.ex === ex && x.sets.length);
   return i ? [{ date: l.date, best: Math.max(...i.sets.map(s => s.reps)), load: Math.max(...i.sets.map(s => s.load ?? 0)) }] : [];

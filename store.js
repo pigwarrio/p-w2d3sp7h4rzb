@@ -2,18 +2,18 @@
 import { SESSIONS, WEEK, ROUTINE, OLD_ROUTINE, START, PLAN_REV } from './data/program.js';
 import { MEAL_WEEK } from './data/meals.js';
 import { EX } from './data/exercises.js';
-import { rebalance, addLight, updateMeals } from './logic/training.js';
+import { rebalance, addLight, updateMeals, cleanKit } from './logic/training.js';
 import { isDate, startFor } from './logic/dates.js';
 export const KEY = 'regimen.v1', PREV = 'regimen.v1.previous', VERSION = 1;
 const clone = x => JSON.parse(JSON.stringify(x));
 export const fresh = today => ({
   app: 'regimen', version: VERSION, createdOn: today, startDate: startFor(today, START), prep: {}, lastBackup: null,
   plan: { sessions: clone(SESSIONS), weeks: [{ from: startFor(today, START), map: clone(WEEK) }], rev: PLAN_REV },
-  equipment: { chair: true, backpack: true, towel: true, pullup_bar: false, kit: false },
+  equipment: { chair: true, backpack: true, towel: true, pullup_bar: false, kit: false }, kit: null,
   overrides: {}, skips: {}, lighter: {}, paused: {}, logs: [], active: null, cook: null, decisions: {}, changes: [],
   meals: { week: clone(MEAL_WEEK), overrides: {} }, favorites: {}, restrictions: {}, grocery: {},
   recovery: {}, routine: clone(ROUTINE), routineDone: {},
-  settings: { autoRest: true, clips: true, sound: true, exam: false, accent: 'bone', textSize: 'normal',
+  settings: { autoRest: true, clips: true, sound: true, vibrate: true, exam: false, accent: 'bone', textSize: 'normal',
     mealTimes: {}, reminders: { training: true, trainingTime: '15:30', morning: true, morningTime: '06:00', study: true, studyTime: '14:20', evening: true, eveningTime: '20:30' } }
 });
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
@@ -47,6 +47,8 @@ export function validate(d, today) {
   for (const p of ['morning', 'afternoon', 'evening']) if (!Array.isArray(out.routine[p]) || !out.routine[p].every(isObj)) bad('The backup has a damaged routine.');
   for (const p of ['morning', 'evening']) if (JSON.stringify(out.routine[p].map(x => x.text)) === JSON.stringify(OLD_ROUTINE[p])) out.routine[p] = base.routine[p];
   if (out.active && (!isObj(out.active) || !Array.isArray(out.active.items) || !out.active.items.every(i => EX[i.ex] && Array.isArray(i.sets)))) out.active = null;
+  if (out.active) { const a = out.active, r = a.rest; if (!isObj(r) || !num(r.total) || !(num(r.left) || num(r.endsAt))) a.rest = null; if (!Number.isInteger(a.idx) || a.idx < 0) a.idx = 0; if (!num(a.holdAt)) a.holdAt = null; }
+  out.kit = cleanKit(out.kit);
   return out;
 }
 export function load(storage, today) {

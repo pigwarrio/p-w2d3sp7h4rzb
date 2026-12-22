@@ -1,13 +1,14 @@
 // One versioned document in localStorage. Nothing here ever leaves the device.
-import { SESSIONS, WEEK, ROUTINE, OLD_ROUTINE, START } from './data/program.js';
+import { SESSIONS, WEEK, ROUTINE, OLD_ROUTINE, START, PLAN_REV } from './data/program.js';
 import { MEAL_WEEK } from './data/meals.js';
 import { EX } from './data/exercises.js';
+import { rebalance, addLight, updateMeals } from './logic/training.js';
 import { isDate, startFor } from './logic/dates.js';
 export const KEY = 'regimen.v1', PREV = 'regimen.v1.previous', VERSION = 1;
 const clone = x => JSON.parse(JSON.stringify(x));
 export const fresh = today => ({
   app: 'regimen', version: VERSION, createdOn: today, startDate: startFor(today, START), prep: {}, lastBackup: null,
-  plan: { sessions: clone(SESSIONS), weeks: [{ from: startFor(today, START), map: clone(WEEK) }] },
+  plan: { sessions: clone(SESSIONS), weeks: [{ from: startFor(today, START), map: clone(WEEK) }], rev: PLAN_REV },
   equipment: { chair: true, backpack: true, towel: true, pullup_bar: false, kit: false },
   overrides: {}, skips: {}, lighter: {}, paused: {}, logs: [], active: null, cook: null, decisions: {}, changes: [],
   meals: { week: clone(MEAL_WEEK), overrides: {} }, favorites: {}, restrictions: {}, grocery: {},
@@ -35,6 +36,10 @@ export function validate(d, today) {
   if (!d.startDate) {
     if (out.logs.length || out.active) out.startDate = out.plan.weeks[0].from;
     else { out.startDate = base.startDate; out.plan.weeks = [{ from: base.startDate, map: out.plan.weeks.at(-1).map }]; if (!out.changes.length) out.plan.sessions = base.plan.sessions; }
+  }
+  // Older saves with nothing logged and an unedited plan and schedule get the current plan and meals. Any other older plan gets a suggestion instead.
+  if (out.plan.rev !== PLAN_REV && !out.logs.length && !out.active && JSON.stringify(rebalance(clone(out.plan.sessions))) === JSON.stringify(base.plan.sessions) && out.plan.weeks.length === 1 && JSON.stringify(addLight(out.plan.weeks[0].map)) === JSON.stringify(base.plan.weeks[0].map)) {
+    out.plan.sessions = base.plan.sessions; out.plan.weeks[0].map = base.plan.weeks[0].map; out.plan.rev = PLAN_REV; if (isObj(out.meals.week)) updateMeals(out.meals.week);
   }
   if (!isDate(out.startDate)) bad('The backup has a damaged start date.');
   if (!isObj(out.meals.week) || !isObj(out.meals.overrides)) bad('The backup has a damaged meal plan.');

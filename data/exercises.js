@@ -153,7 +153,11 @@ add('bulgarian_split_squat', 'Rear-foot-raised split squat', 'Single leg', {
 add('calf_raise', 'Calf raise', 'Single leg', {
   level: 1, primary: 'Calves', secondary: 'Ankles, feet', start: 'Stand near a wall for balance.',
   steps: ['Rise onto the balls of your feet.', 'Pause for 1 second.', 'Lower slowly.'], breath: 'Breathe normally.',
-  mistakes: ['Bouncing', 'Rolling outward'], safety: 'Hold the wall lightly.', alts: ['squat'] });
+  mistakes: ['Bouncing', 'Rolling outward'], safety: 'Hold the wall lightly.', harder: 'single_leg_calf_raise', alts: ['squat'] });
+add('single_leg_calf_raise', 'Single-leg calf raise', 'Single leg', {
+  level: 2, side: true, primary: 'Calves', secondary: 'Ankles, feet, balance', start: 'Stand on one leg beside a wall, fingertips on it, other foot off the floor.',
+  steps: ['Rise onto the ball of your foot.', 'Pause for 1 second at the top.', 'Lower over 2 seconds, then finish the set before you switch.'], breath: 'Breathe normally.',
+  mistakes: ['Pushing off the wall', 'Rolling outward', 'Bouncing'], safety: 'Stay on flat, dry floor and keep a hand near the wall.', easier: 'calf_raise', alts: ['calf_raise'] });
 
 // Hinge
 add('glute_bridge', 'Glute bridge', 'Hip hinge', {
@@ -213,7 +217,7 @@ add('bird_dog', 'Bird dog', 'Core', {
   level: 1, side: true, primary: 'Back, core', secondary: 'Glutes, shoulders',
   start: 'On your hands and knees.',
   steps: ['Reach one arm forward and the opposite leg back.', 'Keep your hips level.', 'Pause, then switch.'],
-  breath: 'Out as you reach.', mistakes: ['Arching your back', 'Leaning to one side'], safety: 'Keep your neck long.', harder: 'dead_bug', alts: ['dead_bug'] });
+  breath: 'Out as you reach.', mistakes: ['Arching your back', 'Leaning to one side'], safety: 'Keep your neck long.', alts: ['dead_bug'] });
 add('hollow_hold', 'Hollow hold', 'Skill', {
   level: 3, type: 'hold', primary: 'Abs', secondary: 'Hip flexors, shoulders',
   start: 'Lie on your back with your lower back pressed down.',
@@ -233,6 +237,11 @@ add('frog_stand', 'Frog stand', 'Skill', {
   start: 'Squat with your hands on the floor, knees resting on your elbows. Pillow in front of you.',
   steps: ['Spread your fingers.', 'Lean forward slowly.', 'Lift one foot, then the other.'],
   breath: 'Keep breathing.', mistakes: ['Looking back at your feet', 'Jumping into it'], safety: 'Warm up your wrists. Keep the pillow in place and the space clear.', easier: 'pike_hold', harder: 'wall_plank', alts: ['pike_hold'], video: ['fAg1ZlngaMo', 'School of Calisthenics', 48, 78] });
+add('balance_stand', 'Single-leg balance', 'Skill', {
+  level: 1, type: 'hold', side: true, primary: 'Ankles, balance', secondary: 'Calves, hips, posture',
+  start: 'Stand tall beside a wall with bare feet. Lift one knee to about hip height.',
+  steps: ['Spread your toes and press the whole foot into the floor.', 'Stand tall with your hips level and your eyes on one spot.', 'Turn your head slowly from side to side when it feels easy.'],
+  breath: 'Slow, steady breaths.', mistakes: ['Hip dropping to one side', 'Locking the knee', 'Looking at your feet'], safety: 'Stay within reach of the wall and clear the floor around you.', alts: ['calf_raise'] });
 add('wall_plank', 'Low wall plank', 'Skill', {
   level: 3, type: 'hold', primary: 'Shoulders, core', secondary: 'Triceps, glutes',
   start: 'Push-up position with your feet against a solid wall.',
@@ -293,8 +302,8 @@ for (const [id, v] of Object.entries({
   child_pose: ['MvePA2owfqw', 'AOVALO']
 })) E.find(e => e.id === id).video = v;
 // Muscles lit up on the figure, by exercise. Also used to count weekly sets per area.
-export const MUSCLES = { push_up: 'chest triceps', incline_push_up: 'chest triceps', close_push_up: 'triceps chest', backpack_push_up: 'chest triceps', decline_push_up: 'chest triceps shoulder', floor_press: 'chest triceps', pike_push_up: 'shoulder triceps', pike_hold: 'shoulder', towel_row: 'back biceps', backpack_row: 'back biceps', dumbbell_row: 'back biceps', floor_pulldown: 'back', chin_up_negative: 'back biceps', chin_up: 'back biceps', y_raise: 'back shoulder', backpack_curl: 'biceps', lateral_raise: 'shoulder', squat: 'quads glutes', backpack_squat: 'quads glutes', kit_goblet_squat: 'quads glutes', split_squat: 'quads glutes', reverse_lunge: 'quads glutes', bulgarian_split_squat: 'quads glutes', calf_raise: 'calves', glute_bridge: 'glutes hams', single_leg_bridge: 'glutes hams', hamstring_slide: 'hams glutes', backpack_rdl: 'hams glutes', single_leg_rdl: 'hams glutes', plank: 'abs', shoulder_tap: 'abs shoulder', side_plank: 'obliques', dead_bug: 'abs', bird_dog: 'lowback glutes', hollow_hold: 'abs', reverse_crunch: 'abs', frog_stand: 'shoulder abs', wall_plank: 'shoulder abs', squat_jump: 'quads glutes calves', high_knees: 'quads', cat_cow: 'lowback', arm_circles: 'shoulder', hip_flexor: 'quads', deep_squat_hold: 'quads', hamstring_stretch: 'hams', child_pose: 'back', chest_stretch: 'chest' };
-export const AREAS = [['shoulders', 'Shoulders', 'Width at the top', ['shoulder']], ['back', 'Back', 'The V shape', ['back']], ['chest', 'Chest', 'A full, square chest', ['chest']], ['arms', 'Arms', 'Biceps and triceps', ['biceps', 'triceps']], ['abs', 'Abs', 'A strong, tight waist', ['abs', 'obliques']], ['legs', 'Legs', 'Balance and power', ['quads', 'glutes', 'hams', 'calves']]];
+export const MUSCLES = { push_up: 'chest triceps', incline_push_up: 'chest triceps', close_push_up: 'triceps chest', backpack_push_up: 'chest triceps', decline_push_up: 'chest triceps shoulder', floor_press: 'chest triceps', pike_push_up: 'shoulder triceps', pike_hold: 'shoulder', towel_row: 'back biceps', backpack_row: 'back biceps', dumbbell_row: 'back biceps', floor_pulldown: 'back', chin_up_negative: 'back biceps', chin_up: 'back biceps', y_raise: 'back shoulder', backpack_curl: 'biceps', lateral_raise: 'shoulder', squat: 'quads glutes', backpack_squat: 'quads glutes', kit_goblet_squat: 'quads glutes', split_squat: 'quads glutes', reverse_lunge: 'quads glutes', bulgarian_split_squat: 'quads glutes', calf_raise: 'calves', single_leg_calf_raise: 'calves', glute_bridge: 'glutes hams', single_leg_bridge: 'glutes hams', hamstring_slide: 'hams glutes', backpack_rdl: 'hams glutes', single_leg_rdl: 'hams glutes', plank: 'abs', shoulder_tap: 'abs shoulder', side_plank: 'obliques', dead_bug: 'abs', bird_dog: 'lowback glutes', hollow_hold: 'abs', reverse_crunch: 'abs', frog_stand: 'shoulder abs', balance_stand: 'calves', wall_plank: 'shoulder abs', squat_jump: 'quads glutes calves', high_knees: 'quads', cat_cow: 'lowback', arm_circles: 'shoulder', hip_flexor: 'quads', deep_squat_hold: 'quads', hamstring_stretch: 'hams', child_pose: 'back', chest_stretch: 'chest' };
+export const AREAS = [['shoulders', 'Shoulders', 'Rounded front, side and back', ['shoulder']], ['back', 'Back', 'Width and an upright posture', ['back']], ['chest', 'Chest', 'Broad, level with the back', ['chest']], ['arms', 'Arms', 'In proportion, front and back', ['biceps', 'triceps']], ['abs', 'Abs', 'A steady middle, front and sides', ['abs', 'obliques']], ['legs', 'Legs', 'The base: thighs, hips and calves', ['quads', 'glutes', 'hams', 'calves']]];
 export const EXERCISES = E;
 export const EX = Object.fromEntries(E.map(e => [e.id, e]));
 export const EQUIPMENT = { chair: 'Sturdy chair or bench', backpack: 'Backpack', towel: 'Strong towel', pullup_bar: 'Mounted pull-up bar', kit: '15 kg weight kit' };

@@ -1,4 +1,6 @@
 import { EX, MUSCLES, AREAS } from '../data/exercises.js';
+import { SESSIONS, PLAN_REV, WEEK } from '../data/program.js';
+import { MEAL_CHANGES } from '../data/meals.js';
 import { addDays, dow, diffDays } from './dates.js';
 
 // ---------- Schedule ----------
@@ -8,10 +10,13 @@ export const weekMapOn = (st, date) => {
 };
 export const sessionOn = (st, date) =>
   date in st.overrides ? st.overrides[date] : (weekMapOn(st, date)[dow(date)] ?? null);
+// Light days are optional: they are never missed and give way when a real session moves in.
+export const isLight = (st, sid) => st.plan.sessions[sid]?.kind === 'light';
+const busy = (st, date) => { const s = sessionOn(st, date); return !!s && !isLight(st, s); };
 export const logsOn = (st, date) => st.logs.filter(l => l.date === date);
 export function statusOn(st, date, today) {
   if (logsOn(st, date).length) return 'done';
-  if (!sessionOn(st, date)) return 'rest';
+  if (!sessionOn(st, date) || (date < today && isLight(st, sessionOn(st, date)))) return 'rest';
   if (st.skips[date]) return 'skipped';
   if (date < today) return 'missed';
   return date === today ? 'today' : 'upcoming';
@@ -34,12 +39,12 @@ export function moveSession(st, from, to, today) {
   if (!sid) return 'There is no session on that day.';
   if (logsOn(st, from).length) return 'That session is already completed.';
   if (to < today) return 'Pick today or a later day.';
-  if (sessionOn(st, to) || logsOn(st, to).length) return 'That day already has a session. One a day is enough.';
+  if (busy(st, to) || logsOn(st, to).length) return 'That day already has a session. One a day is enough.';
   st.overrides[from] = null; st.overrides[to] = sid; delete st.skips[to];
   return null;
 }
 export const freeDays = (st, from, today) =>
-  Array.from({ length: 8 }, (_, n) => addDays(today, n)).filter(d => d !== from && !sessionOn(st, d) && !logsOn(st, d).length);
+  Array.from({ length: 8 }, (_, n) => addDays(today, n)).filter(d => d !== from && !busy(st, d) && !logsOn(st, d).length);
 export const backToBack = (st, date) => [addDays(date, -1), addDays(date, 1)].some(d => {
   const s = sessionOn(st, d); return s && st.plan.sessions[s]?.kind === 'strength';
 });
@@ -98,15 +103,16 @@ export function estimate(items, short = false) {
   }, 0);
   return Math.round((sec / 60 + (short ? 5 : 9)) / 5) * 5;
 }
-export function lastEntry(st, ex) {
-  for (const l of [...st.logs].sort((a, b) => b.finishedAt - a.finishedAt)) {
+// Light and normal days keep separate results, so an easy set never sets the target for a hard one.
+export function lastEntry(st, ex, light = false) {
+  for (const l of st.logs.filter(l => isLight(st, l.sid) === light).sort((a, b) => b.finishedAt - a.finishedAt)) {
     const i = l.items.find(x => x.ex === ex && x.sets.length); if (i) return { log: l, item: i };
   }
   return null;
 }
 export function startWorkout(st, sid, date, now, opts = {}) {
   const items = buildItems(st, sid, opts).map(i => {
-    const e = EX[i.ex], prev = lastEntry(st, i.ex)?.item;
+    const e = EX[i.ex], prev = lastEntry(st, i.ex, isLight(st, sid))?.item;
     return { ex: i.ex, planned: i.planned, target: { sets: i.sets, min: i.min, max: i.max, load: i.load ?? null }, rest: i.rest,
       sets: Array.from({ length: i.sets }, (_, n) => ({ reps: Math.min(i.max, Math.max(i.min, prev?.sets[n]?.reps ?? i.min)), load: e.load ? (i.load ?? 0) : null, done: false })),
       difficulty: null, form: null, pain: false, skipped: false, note: '' };
@@ -141,10 +147,29 @@ export function recoveryFlags(r) {
   return f;
 }
 
+// ---------- Moving older saves to the current plan ----------
+// Meals that are still as first planned move to the fuller week.
+export const updateMeals = week => { for (const [d, s, from, to] of MEAL_CHANGES) if (week[d]?.[s] === from) week[d][s] = to; return week; };
+// Light sessions go on Tuesday and Thursday if those days are free and a full rest day stays.
+export const addLight = map => { const m = { ...map }; for (const d of [2, 4]) if (!m[d] && Object.values(m).filter(Boolean).length < 6) m[d] = WEEK[d]; return m; };
+// Moves an older plan to the balanced one. Only parts still as first planned change; swaps, loads and targets of the owner stay.
+export function rebalance(sessions) {
+  const items = s => sessions[s]?.items ?? [], fresh = (s, ex) => ({ ...SESSIONS[s].items.find(i => i.ex === ex) });
+  const sets = (s, ex, from, to) => { const i = items(s).find(i => i.ex === ex); if (i?.sets === from) i.sets = to; };
+  const swap = (s, from, to) => { const l = items(s), k = l.findIndex(i => i.ex === from); if (k >= 0 && !l.some(i => i.ex === to)) l[k] = fresh(s, to); };
+  sets('A', 'backpack_rdl', 2, 3); sets('B', 'single_leg_bridge', 2, 3); sets('C', 'reverse_lunge', 3, 2); sets('C', 'backpack_curl', 3, 2);
+  sets('S', 'wall_plank', 3, 2); sets('S', 'hollow_hold', 3, 2);
+  swap('B', 'plank', 'side_plank'); swap('C', 'lateral_raise', 'y_raise');
+  if (!sessions.L) sessions.L = JSON.parse(JSON.stringify(SESSIONS.L));
+  if (sessions.S && !items('S').some(i => i.ex === 'bird_dog')) sessions.S.items.push(fresh('S', 'bird_dog'));
+  for (const [s, old] of [['B', 'Back width and squat'], ['C', 'Arms, shoulders and whole body']]) if (sessions[s]?.focus === old) sessions[s].focus = SESSIONS[s].focus;
+  return sessions;
+}
+
 // ---------- Recommendations ----------
 const MAX_LOAD = 15;
 export const nextLoad = kg => kg + Math.max(0.5, Math.floor(kg * 0.1 * 2) / 2);
-const history = (st, item) => st.logs.filter(l => l.finishedAt > (item.since ?? 0))
+const history = (st, item) => st.logs.filter(l => !isLight(st, l.sid) && l.finishedAt > (item.since ?? 0))
   .sort((a, b) => b.finishedAt - a.finishedAt)
   .map(l => ({ log: l, item: l.items.find(x => x.ex === item.ex && x.sets.length) })).filter(x => x.item);
 const topped = (h, it) => h.item.sets.length >= it.sets && h.item.sets.every(s => s.reps >= it.max) && h.item.difficulty != null && h.item.difficulty <= 3 && h.item.form !== 'poor' && !h.item.pain;
@@ -154,7 +179,7 @@ export function recommendations(st, today) {
   const out = [], add = r => { if (!st.decisions[r.id] && !out.some(o => o.id === r.id)) out.push(r); };
   const flagsToday = recoveryFlags(st.recovery[today] ?? st.recovery[addDays(today, -1)]);
   const poor = flagsToday.length >= 2;
-  const status = statusOn(st, today, today);
+  const status = statusOn(st, today, today), light = isLight(st, sessionOn(st, today));
 
   // Pain always comes first and blocks progression for that exercise.
   for (const l of st.logs.filter(l => diffDays(l.date, today) <= 14)) for (const i of l.items) if (i.pain && !st.paused[i.ex])
@@ -162,21 +187,23 @@ export function recommendations(st, today) {
 
   const recentPoor = Array.from({ length: 7 }, (_, n) => st.recovery[addDays(today, -n)]).filter(r => recoveryFlags(r).length >= 2).length;
   if (recentPoor >= 3) add({ id: `rough:${today.slice(0, 7)}:${Math.ceil(+today.slice(8) / 7)}`, kind: 'recovery', title: 'This looks like a rough week', why: `${recentPoor} of your last 7 check-ins showed two or more tired signs. Rest and food matter more than extra training now. If it continues, talk to a parent or a doctor.`, action: null });
-  if (poor && status === 'today' && !st.lighter[today])
+  if (poor && status === 'today' && light)
+    add({ id: `light:${today}`, kind: 'recovery', title: 'Rest today', why: `Your check-in showed ${flagsToday.join(' and ')}. The light session is optional, and rest helps more today.`, action: { type: 'skip', date: today }, label: 'Take a rest day' });
+  else if (poor && status === 'today' && !st.lighter[today])
     add({ id: `light:${today}`, kind: 'recovery', title: 'Go lighter today', why: `Your check-in showed ${flagsToday.join(' and ')}. This takes one set off each exercise, today only.`, action: { type: 'lighter', date: today }, label: 'Make it lighter' });
 
-  const last = [...st.logs].sort((a, b) => b.finishedAt - a.finishedAt)[0];
+  const last = st.logs.filter(l => !isLight(st, l.sid)).sort((a, b) => b.finishedAt - a.finishedAt)[0];
   const gap = last ? diffDays(last.date, today) : 0;
-  if (gap >= 14 && status === 'today' && !st.lighter[today] && !poor)
+  if (gap >= 14 && status === 'today' && !light && !st.lighter[today] && !poor)
     add({ id: `gap:${today}`, kind: 'schedule', title: 'Ease back in', why: `Your last logged workout was ${gap} days ago. Start one set lighter. There is nothing to make up.`, action: { type: 'lighter', date: today }, label: 'Make it lighter' });
 
   const y = addDays(today, -1);
   if (statusOn(st, y, today) === 'missed') {
-    const ok = status === 'rest' && !sessionOn(st, addDays(today, 1));
+    const ok = (status === 'rest' || (light && status !== 'done')) && !busy(st, addDays(today, 1));
     add({ id: `missed:${y}`, kind: 'schedule', title: ok ? 'Do yesterday\'s session today?' : 'Missed one? Just carry on', why: ok ? 'Today and tomorrow are both free, so there is room to recover. Skipping it is fine too.' : 'Do your next session as planned. Do not add sets or give up a rest day.', action: ok ? { type: 'move', from: y, to: today } : null, label: 'Move to today' });
   }
 
-  for (const s of Object.values(st.plan.sessions)) for (const it of s.items) {
+  for (const s of Object.values(st.plan.sessions).filter(s => s.kind !== 'light')) for (const it of s.items) {
     if (st.paused[it.ex]) continue;
     const e = EX[it.ex], h = history(st, it); if (!h.length || !e) continue;
     const taken = s.items.map(i => i.ex), key = `${s.id}:${it.ex}:${h[0].log.id}`;
@@ -197,6 +224,7 @@ export function recommendations(st, today) {
     else { const cap = e.type === 'hold' ? 60 : 20, step = e.type === 'hold' ? 5 : 2; if (it.max + step <= cap) add({ id: 'up:' + key, kind: 'training', title: `${e.name}: aim for ${it.min + step} to ${it.max + step}`, why, action: { type: 'edit', sid: s.id, ex: it.ex, set: { min: it.min + step, max: it.max + step } }, label: 'Accept' }); }
   }
 
+  if (st.plan.rev !== PLAN_REV) add({ id: 'plan:balance', kind: 'training', title: 'Use the new plan', why: 'It adds work for your posture, the sides of your waist and the backs of your legs, optional light days on Tuesday and Thursday if they are free, and more filling snacks on four days. Your weights, swaps and history stay.', action: { type: 'balance' }, label: 'Accept' });
   const all = Object.values(st.plan.sessions).flatMap(s => s.items.map(i => [s.id, i]));
   const has = x => all.some(([, i]) => i.ex === x);
   const pd = all.find(([, i]) => i.ex === 'floor_pulldown');
@@ -214,6 +242,8 @@ export function applyRecommendation(st, rec, today, now) {
   if (a?.type === 'pause') st.paused[a.ex] = today;
   if (a?.type === 'lighter') st.lighter[a.date] = true;
   if (a?.type === 'move') { const err = moveSession(st, a.from, a.to, today); if (err) return err; }
+  if (a?.type === 'balance') { rebalance(st.plan.sessions); setWeekMap(st, addLight(st.plan.weeks.at(-1).map), today); updateMeals(st.meals.week); st.plan.rev = PLAN_REV; }
+  if (a?.type === 'skip') st.skips[a.date] = true;
   if (a?.type === 'edit') {
     const it = st.plan.sessions[a.sid]?.items.find(i => i.ex === a.ex); if (!it) return 'That exercise is no longer in your plan.';
     Object.assign(it, a.set, { since: now });
@@ -241,13 +271,18 @@ export function consistency(st, today, days = 28) {
 }
 const areaCount = list => Object.fromEntries(AREAS.map(([k, , , m]) => [k, list.reduce((t, [ex, n]) => t + ((MUSCLES[ex] ?? '').split(' ').some(x => m.includes(x)) ? n : 0), 0)]));
 // Sets per body area: planned in a normal week, and really logged in the week starting on that Monday.
-export const plannedAreas = st => areaCount(Object.values(st.plan.weeks.at(-1).map).flatMap(sid => buildItems(st, sid).map(i => [i.ex, i.sets])));
-export const loggedAreas = (st, mon) => areaCount(st.logs.filter(l => l.date >= mon && l.date <= addDays(mon, 6)).flatMap(l => l.items.map(i => [i.ex, i.sets.length])));
+// Light days are left out, because they are recovery and not training volume.
+const hardDays = st => Object.values(st.plan.weeks.at(-1).map).filter(sid => !isLight(st, sid));
+export const plannedAreas = st => areaCount(hardDays(st).flatMap(sid => buildItems(st, sid).map(i => [i.ex, i.sets])));
+// Planned weekly sets on opposite sides of the body, so neither side runs ahead.
+export const balance = st => { const n = m => hardDays(st).flatMap(sid => buildItems(st, sid)).reduce((t, i) => t + ((MUSCLES[i.ex] ?? '').split(' ').includes(m) ? i.sets : 0), 0);
+  return { push: n('triceps'), pull: n('back'), front: n('quads'), back: n('hams') }; };
+export const loggedAreas = (st, mon) => areaCount(st.logs.filter(l => !isLight(st, l.sid) && l.date >= mon && l.date <= addDays(mon, 6)).flatMap(l => l.items.map(i => [i.ex, i.sets.length])));
 export const logAreas = l => areaCount(l.items.map(i => [i.ex, i.sets.length]));
 // Rough rest estimate per area, 0 to 100. Six or more sets start at 0 and climb back over 48 hours. A guide, not a measurement.
 export function restedAreas(st, now) {
   const left = Object.fromEntries(AREAS.map(([k]) => [k, 0]));
-  for (const l of st.logs) { const h = Math.max(0, (now - l.finishedAt) / 36e5); if (h >= 48) continue; const c = logAreas(l); for (const k in left) left[k] += Math.min(1, c[k] / 6) * (1 - h / 48); }
+  for (const l of st.logs.filter(l => !isLight(st, l.sid))) { const h = Math.max(0, (now - l.finishedAt) / 36e5); if (h >= 48) continue; const c = logAreas(l); for (const k in left) left[k] += Math.min(1, c[k] / 6) * (1 - h / 48); }
   return Object.fromEntries(Object.entries(left).map(([k, v]) => [k, Math.round(100 * (1 - Math.min(1, v)))]));
 }
 // Best logged value. A weight counts only with 8 or more reps.

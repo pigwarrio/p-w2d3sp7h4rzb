@@ -12,7 +12,7 @@ export function buildCalendar(st, today, stamp) {
       `RRULE:FREQ=WEEKLY;BYDAY=${days.map(d => DAYS[d]).join(',')}`, `SUMMARY:${esc(title)}`, `DESCRIPTION:${esc(text)}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(title)}`, `TRIGGER:-PT${uid.startsWith('train') ? 10 : 0}M`, 'END:VALARM', 'END:VEVENT');
   };
-  if (r.training) for (const [d, sid] of Object.entries(map)) push('train-' + d, [+d], r.trainingTime, 45, st.plan.sessions[sid].name, st.plan.sessions[sid].focus);
+  if (r.training) for (const [d, sid] of Object.entries(map)) push('train-' + d, [+d], r.trainingTime, st.plan.sessions[sid].kind === 'light' ? 25 : 45, st.plan.sessions[sid].name, st.plan.sessions[sid].focus);
   const every = [0, 1, 2, 3, 4, 5, 6];
   if (r.morning) push('morning', every, r.morningTime, 15, 'Morning routine', st.routine.morning.map(x => x.text).join('\n'));
   if (r.study) push('study', [1, 2, 3, 4, 5], r.studyTime, 50, 'Study block', '50 minutes, phone in another room');

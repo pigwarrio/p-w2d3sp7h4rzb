@@ -1,12 +1,13 @@
 // One versioned document in localStorage. Nothing here ever leaves the device.
-import { SESSIONS, WEEK, ROUTINE, OLD_ROUTINE, START, PLAN_REV } from './data/program.js';
+import { SESSIONS, WEEK, ROUTINE, OLD_ROUTINE, START, PLAN_REV, KIT_REV } from './data/program.js';
 import { MEAL_WEEK } from './data/meals.js';
 import { EX } from './data/exercises.js';
-import { rebalance, addLight, updateMeals, cleanKit } from './logic/training.js';
+import { rebalance, addLight, updateMeals, cleanKit, addKit } from './logic/training.js';
 import { isDate, startFor } from './logic/dates.js';
 export const KEY = 'regimen.v1', PREV = 'regimen.v1.previous', VERSION = 1;
 const clone = x => JSON.parse(JSON.stringify(x));
-export const fresh = today => ({
+// The plan before the weight kit. Older saves are compared with this one.
+export const plain = today => ({
   app: 'regimen', version: VERSION, createdOn: today, startDate: startFor(today, START), prep: {}, lastBackup: null,
   plan: { sessions: clone(SESSIONS), weeks: [{ from: startFor(today, START), map: clone(WEEK) }], rev: PLAN_REV },
   equipment: { chair: true, backpack: true, towel: true, pullup_bar: false, kit: false }, kit: null,
@@ -16,13 +17,14 @@ export const fresh = today => ({
   settings: { autoRest: true, clips: true, sound: true, vibrate: true, exam: false, accent: 'bone', textSize: 'normal',
     mealTimes: {}, reminders: { training: true, trainingTime: '15:30', morning: true, morningTime: '06:00', study: true, studyTime: '14:20', evening: true, eveningTime: '20:30' } }
 });
+export const fresh = today => { const s = plain(today); addKit(s); return s; };
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const bad = m => { throw new Error(m); };
 const num = x => typeof x === 'number' && Number.isFinite(x);
 export function validate(d, today) {
   if (!isObj(d) || d.app !== 'regimen') bad('This is not a Regimen backup file.');
   if (!num(d.version) || d.version > VERSION) bad('This backup is from a newer version of the app.');
-  const base = fresh(today), out = { ...base, ...d };
+  const base = plain(today), out = { ...base, ...d };
   for (const k of ['equipment', 'overrides', 'skips', 'lighter', 'paused', 'decisions', 'favorites', 'restrictions', 'grocery', 'recovery', 'routineDone', 'settings', 'meals', 'plan', 'routine', 'prep']) if (!isObj(out[k])) bad(`The backup has a damaged section: ${k}.`);
   out.settings = { ...base.settings, ...out.settings, reminders: { ...base.settings.reminders, ...out.settings.reminders } };
   if (!isObj(out.cook) || !isObj(out.cook.timers) || !num(out.cook.step)) out.cook = null;
@@ -49,6 +51,8 @@ export function validate(d, today) {
   if (out.active && (!isObj(out.active) || !Array.isArray(out.active.items) || !out.active.items.every(i => EX[i.ex] && Array.isArray(i.sets)))) out.active = null;
   if (out.active) { const a = out.active, r = a.rest; if (!isObj(r) || !num(r.total) || !(num(r.left) || num(r.endsAt))) a.rest = null; if (!Number.isInteger(a.idx) || a.idx < 0) a.idx = 0; if (!num(a.holdAt)) a.holdAt = null; }
   out.kit = cleanKit(out.kit);
+  // Saves from before 1.10 get the kit once. An old plan first waits for its own update.
+  if (out.kitRev !== KIT_REV && out.plan.rev === PLAN_REV) { const l = addKit(out); if (l.length) out.changes.push({ date: today, text: 'Added your weight kit to the plan', why: 'You asked for your weights in the plan. Undo it in Settings by turning the kit off.' }); }
   return out;
 }
 export function load(storage, today) {

@@ -36,6 +36,13 @@ const F = {
   hamstring_slide: { towel: 'under', p: [{ h: [87, 103], t: 208, f: [120, 126], a: [86, 126], e: 1, toe: 'up' }, { h: [89, 114], t: 191, f: [146, 126], a: [86, 126], e: 1, toe: 'up' }] },
   backpack_rdl: { pack: 'hand', p: [stand({ a: [98, 66] }), { h: [70, 72], t: 18, f: [88, 126], a: [100, 98] }] },
   kit_rdl: { pack: 'bell', p: [stand({ a: [98, 66] }), { h: [70, 72], t: 18, f: [88, 126], a: [100, 98] }] },
+  bar_rdl: { pack: 'disc', p: [stand({ a: [98, 66] }), { h: [70, 72], t: 18, f: [88, 126], a: [100, 98] }] },
+  bar_row: { pack: 'disc', p: [{ h: [66, 73], t: 25, f: [78, 126], a: [103, 94] }, { h: [66, 73], t: 25, f: [78, 126], a: [84, 78] }] },
+  bar_curl: { pack: 'disc', p: [stand({ a: [94, 65] }), stand({ a: [107, 38] })] },
+  bell_deadlift: { pack: 'kettle', p: [{ h: [68, 86], t: 38, f: [88, 126], a: [95, 100] }, stand({ a: [94, 66] })] },
+  bell_squat: { pack: 'kettle', p: [stand({ a: [104, 42] }), { h: [66, 104], t: 60, f: [90, 126], a: [101, 82] }] },
+  farmer_hold: { pack: 'bell', p: [stand({ a: [94, 66] }), stand({ h: [90, 66.6], a: [94, 65.6] })] },
+  handle_push_up: { props: [['grip', 124]], p: [line(30, 126, 23, { a: [124, 121] }), line(30, 126, 9, { a: [124, 121] })] },
   kit_curl: { pack: 'bell', p: [stand({ a: [94, 65] }), stand({ a: [107, 38] })] },
   kit_split_squat: { pack: 'bell', p: [{ h: [90, 73], t: 90, f: [114, 126], f2: [64, 126], a: [104, 48] }, { h: [90, 98], t: 88, f: [114, 126], f2: [64, 126], a: [105, 73] }] },
   single_leg_rdl: { p: [stand({ f2: [88, 126] }), { h: [84, 70], t: 8, f: [90, 126], f2: [26, 62], a: [122, 103], toe2: 0 }] },
@@ -113,17 +120,18 @@ export function frame(id, k) {
   if (fig.pack === 'hand') back += pack(hand[0], hand[1] + 11);
   if (fig.pack === 'chest') front += pack(hand[0] - 1, hand[1] - 2);
   const bell = fig.pack === 'bell' ? `<path class="bell" d="M${n(hand[0] - 8)} ${n(hand[1])}h16"/><path class="bell big" d="M${n(hand[0] - 7)} ${n(hand[1] - 3.500)}v7M${n(hand[0] + 7)} ${n(hand[1] - 3.500)}v7"/>` : '';
+  const held = fig.pack === 'disc' ? dot(hand, 9, 'prop') + dot(hand, 2, 'bar2') : fig.pack === 'kettle' ? `<path class="bell" d="M${n(hand[0] - 6)} ${n(hand[1] + 9)}V${n(hand[1])}h12v9"/>` + dot([hand[0], hand[1] + 16], 9, 'prop') : '';
   if (fig.pack === 'back') front += pack(...off(off(s, u, -14), fr, -16), 90 - P.t);
   if (fig.towel === 'foot') back += `<path class="cloth" d="M${pt(hand)}L${n(fe[0] + 3)} ${n(fe[1] - 4)}"/>`;
   if (fig.towel === 'hands') front += dot(hand, 3, 'cloth');
   if (fig.towel === 'under') back += `<path class="cloth" d="M${n(fe[0] - 9)} 129h18"/>`;
-  const props = (fig.props ?? []).map(([k2, x, w]) => k2 === 'chair' ? `<path class="prop2" d="M${x} 95h${w}M${x + 3} 95V130M${x + w - 3} 95V130"/>` : k2 === 'wall' ? `<path class="prop2" d="M${x} -14V130"/>` : k2 === 'bar' ? `<circle class="bar2" cx="${x}" cy="-10" r="2.500"/>` : `<rect class="prop" x="${x}" y="121" width="30" height="9" rx="4"/>`).join('');
-  return FLOOR + props + back + front + arms + bell;
+  const props = (fig.props ?? []).map(([k2, x, w]) => k2 === 'chair' ? `<path class="prop2" d="M${x} 95h${w}M${x + 3} 95V130M${x + w - 3} 95V130"/>` : k2 === 'wall' ? `<path class="prop2" d="M${x} -14V130"/>` : k2 === 'grip' ? `<path class="bell" d="M${x - 6} 122h12M${x - 5} 122v8M${x + 5} 122v8"/>` : k2 === 'bar' ? `<circle class="bar2" cx="${x}" cy="-10" r="2.500"/>` : `<rect class="prop" x="${x}" y="121" width="30" height="9" rx="4"/>`).join('');
+  return FLOOR + props + back + front + arms + bell + held;
 }
 // Real tempo: [cue out, seconds, pause, cue back, seconds, pause]. Holds just breathe.
 const down = up => ['Lower slowly', 2.200, .5, up, 1.200, .6], CUE = { push_up: down('Push up'), incline_push_up: down('Push away'), close_push_up: down('Push away, elbows in'), backpack_push_up: down('Push up'), decline_push_up: down('Push up'), floor_press: down('Press up'), pike_push_up: down('Push up'),
   towel_row: ['Pull, squeeze', 1.800, 1, 'Return slowly', 2.200, .3], backpack_row: ['Pull to your hip', 1.200, .6, 'Lower slowly', 2.200, .4], dumbbell_row: ['Pull to your hip', 1.200, .6, 'Lower slowly', 2.200, .4], floor_pulldown: ['Pull to your ribs', 1.400, .8, 'Reach long', 2, .3], chin_up_negative: ['Lower for 3 to 5 s', 4, .4, 'Step back up', 1, .8], chin_up: ['Pull up', 1.400, .5, 'Lower slowly', 2.600, .4], y_raise: ['Lift, thumbs up', 1.200, 1.600, 'Lower slowly', 1.600, .3], backpack_curl: ['Curl', 1.200, .4, 'Lower for 3 s', 3, .3], lateral_raise: ['Raise to shoulder height', 1.400, .5, 'Lower for 3 s', 2.800, .3],
-  squat: down('Stand tall'), backpack_squat: ['Down for 3 s', 3, .4, 'Stand tall', 1.200, .5], kit_goblet_squat: down('Stand tall'), split_squat: down('Drive up'), kit_split_squat: down('Drive up'), kit_curl: ['Curl', 1.200, .4, 'Lower for 3 s', 3, .3], kit_rdl: ['Hips back, back flat', 2.400, .4, 'Stand tall', 1.300, .5], reverse_lunge: ['Step back and lower', 2, .4, 'Drive up', 1.200, .6], bulgarian_split_squat: down('Drive up'), calf_raise: ['Rise', 1, 1, 'Lower slowly', 2, .3], single_leg_calf_raise: ['Rise', 1, 1, 'Lower slowly', 2, .3],
+  squat: down('Stand tall'), backpack_squat: ['Down for 3 s', 3, .4, 'Stand tall', 1.200, .5], kit_goblet_squat: down('Stand tall'), split_squat: down('Drive up'), kit_split_squat: down('Drive up'), handle_push_up: down('Push up'), bell_squat: down('Stand tall'), bar_rdl: ['Hips back, back flat', 2.400, .4, 'Stand tall', 1.300, .5], bar_row: ['Pull to your stomach', 1.200, .6, 'Lower slowly', 2.200, .4], bar_curl: ['Curl', 1.200, .4, 'Lower for 3 s', 3, .3], bell_deadlift: ['Stand tall', 1.300, .6, 'Lower slowly', 2.200, .6], kit_curl: ['Curl', 1.200, .4, 'Lower for 3 s', 3, .3], kit_rdl: ['Hips back, back flat', 2.400, .4, 'Stand tall', 1.300, .5], reverse_lunge: ['Step back and lower', 2, .4, 'Drive up', 1.200, .6], bulgarian_split_squat: down('Drive up'), calf_raise: ['Rise', 1, 1, 'Lower slowly', 2, .3], single_leg_calf_raise: ['Rise', 1, 1, 'Lower slowly', 2, .3],
   glute_bridge: ['Lift your hips', 1.200, 1, 'Lower slowly', 1.800, .3], single_leg_bridge: ['Lift your hips', 1.200, 1, 'Lower slowly', 1.800, .3], hamstring_slide: ['Slide out slowly', 3, .3, 'Pull in', 1.600, .5], backpack_rdl: ['Hips back, back flat', 2.400, .4, 'Stand tall', 1.300, .5], single_leg_rdl: ['Tip forward', 2.400, .4, 'Stand tall', 1.400, .6],
   shoulder_tap: ['Tap', .8, .5, 'Hand down', .8, .5], dead_bug: ['Reach out', 1.800, .5, 'Come back', 1.400, .3], bird_dog: ['Reach long', 1.500, 1, 'Come back', 1.300, .3], reverse_crunch: ['Curl your hips up', 1.200, .5, 'Lower slowly', 2.400, .3], squat_jump: ['Jump', .45, .1, 'Land softly', .5, 1.300], high_knees: ['Knee up', .4, .15, 'Down', .4, .15], cat_cow: ['Look up, belly down', 2, .4, 'Round your back', 2, .4], arm_circles: ['Big slow circles', 2.500, 0, 'Big slow circles', 2.500, 0], frog_stand: ['Lean in, feet light', 2, 2.500, 'Feet down', 1.200, .6], hamstring_stretch: ['Fold and relax', 2.500, 2, 'Come up slowly', 2, .5], child_pose: ['Sink back, reach', 2.500, 2.500, 'Rest', 2, .5] };
 const HOLD = ['Hold and breathe', 2.200, .3, 'Hold and breathe', 2.200, .3], cueOf = id => CUE[id] ?? HOLD;
@@ -143,7 +151,7 @@ const body = (box, back, lit) => `<svg class="body-ic" viewBox="${box}" aria-hid
 export const bodyIcon = (k, crop) => body(!crop ? '4 0 40 66' : k === 'legs' ? '6 31 36 34' : '6 5 36 34', k === 'back', k ? spots(k) : '');
 // Front and back together. tired: 0 (rested) to 1 (just trained), per area.
 export const bodyMap = tired => { const s = ks => ks.map(k => spots(k, (tired[k] * .9).toFixed(2))).join(''); return body('4 0 40 66', false, s(['shoulders', 'chest', 'arms', 'abs', 'legs'])) + body('4 0 40 66', true, s(['shoulders', 'back', 'arms', 'legs'])); };
-const low = id => !F[id].circle && !F[id].front && !F[id].props?.some(p => p[0] !== 'chair' && p[0] !== 'pillow') && F[id].p.every(p => Math.min(sh(p)[1] - 22, p.h[1], p.a[1], p.f[1], p.a2?.[1] ?? 99, p.f2?.[1] ?? 99) > 36);
+const low = id => !F[id].circle && !F[id].front && !F[id].props?.some(p => p[0] !== 'chair' && p[0] !== 'pillow' && p[0] !== 'grip') && F[id].p.every(p => Math.min(sh(p)[1] - 22, p.h[1], p.a[1], p.f[1], p.a2?.[1] ?? 99, p.f2?.[1] ?? 99) > 36);
 export const figure = (id, k = 0) => F[id] ? `<svg class="fig" viewBox="${low(id) ? '0 34 200 102' : '0 -18 200 154'}" role="img" aria-label="Simplified side view of the movement" data-fig="${id}">${frame(id, k)}</svg>` : '';
 // Player with a live cue. Mode is 'play', 'slow', 'start' or 'end'.
 let mode = 'play';

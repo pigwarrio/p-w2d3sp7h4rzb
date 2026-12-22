@@ -121,3 +121,4 @@ h2.how { margin: 1.2rem 0 .4rem; font-size: 1.25rem; }
 .set, .set.noload { grid-template-columns: 1.4rem minmax(0, 1fr) 60px; } .set:not(.noload) > .step ~ .step { grid-column: 2; } .set:not(.noload) > .ok { grid-column: 3; grid-row: 1 / span 2; }
 .row.nowrap > .btn.plain { flex: none; } .tools .btn { padding-inline: .4rem; } @media (max-width: 350px) { .tools .btn { font-size: .9rem; } }
 body.focus #toast { bottom: auto; top: calc(3.6rem + env(safe-area-inset-top)); }
+.kitw th { white-space: nowrap; vertical-align: top; padding-right: 1rem; }

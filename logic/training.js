@@ -1,5 +1,5 @@
 import { EX, MUSCLES, AREAS } from '../data/exercises.js';
-import { SESSIONS, PLAN_REV, WEEK, KIT_SWAPS } from '../data/program.js';
+import { SESSIONS, PLAN_REV, WEEK, KIT_SWAPS, COMMON_KIT, KIT_REV } from '../data/program.js';
 import { MEAL_CHANGES } from '../data/meals.js';
 import { addDays, dow, diffDays } from './dates.js';
 
@@ -70,15 +70,16 @@ export function substitute(id, eq, taken = []) {
 export const isKit = id => !!EX[id]?.equip.includes('kit');
 // Every weight the owner's own plates can make, lightest first, with the plates that go on each end.
 // Both ends always match. Two dumbbells share the plates, so each plate size is needed four times instead of twice.
-export function kitOptions(kit, hands = 1) {
-  if (!kit || kit.bars < hands) return [];
+export function kitOptions(kit, hands = 1, tool = 'bar') {
+  if (!kit || kit[tool] == null || (tool === 'bell' && hands > 1) || kit.bars < hands || (tool === 'long' && kit.bars < 2)) return [];
+  const per = tool === 'bell' ? 1 : 2 * hands, sides = tool === 'bell' ? 1 : 2; // the kettlebell is one stack on a rod, not two ends
   let sets = [[]];
-  for (const [kg, count] of [...kit.plates].sort((a, b) => b[0] - a[0])) sets = sets.flatMap(s => Array.from({ length: Math.floor(count / (2 * hands)) + 1 }, (_, n) => [...s, ...Array(n).fill(kg)]));
+  for (const [kg, count] of [...kit.plates].sort((a, b) => b[0] - a[0])) sets = sets.flatMap(s => Array.from({ length: Math.floor(count / per) + 1 }, (_, n) => [...s, ...Array(n).fill(kg)]));
   const by = new Map();
-  for (const ends of sets.filter(s => s.length)) { const load = Math.round((kit.bar + 2 * ends.reduce((t, x) => t + x, 0)) * 100) / 100, old = by.get(load); if (load <= MAX_LOAD && (!old || ends.length < old.length)) by.set(load, ends); }
+  for (const ends of sets.filter(s => s.length)) { const load = Math.round((kit[tool] + sides * ends.reduce((t, x) => t + x, 0)) * 100) / 100, old = by.get(load); if (load <= MAX_LOAD && (!old || ends.length < old.length)) by.set(load, ends); }
   return [...by].map(([load, ends]) => ({ load, ends })).sort((a, b) => a.load - b.load);
 }
-const kitFor = (kit, id) => isKit(id) ? kitOptions(kit, EX[id].hands ?? 1) : [];
+const kitFor = (kit, id) => isKit(id) && EX[id].load ? kitOptions(kit, EX[id].hands ?? 1, EX[id].tool) : [];
 export function nearestKit(kit, id, kg) { const o = kitFor(kit, id); return o.length ? o.reduce((b, x) => Math.abs(x.load - kg) < Math.abs(b.load - kg) ? x : b).load : kg; }
 export const platesFor = (kit, id, load) => kitFor(kit, id).find(o => o.load === load)?.ends ?? null;
 // The next weight up (dir 1) or down (dir -1). Kit weights follow the plates, everything else moves by half a kilo.
@@ -88,16 +89,23 @@ export function stepLoad(kit, id, load, dir) {
 }
 // One-for-one changes that bring the kit into the plan. The rest of the plan, sets and rests stay.
 export const kitPlan = st => !st.kit || !st.equipment.kit ? [] : Object.values(st.plan.sessions).filter(s => s.kind !== 'light').flatMap(s => s.items.flatMap(i => {
-  const to = KIT_SWAPS[i.ex]; if (!to || !canDo(to, st.equipment) || st.paused[to] || st.paused[i.ex] || s.items.some(x => x.ex === to) || !kitFor(st.kit, to).length) return [];
+  const to = KIT_SWAPS[i.ex]; if (!to || (i.ex === 'incline_push_up' && s.id !== 'B') || // elsewhere it is the owner's own easier push-up
+    !canDo(to, st.equipment) || st.paused[to] || st.paused[i.ex] || s.items.some(x => x.ex === to) || !kitFor(st.kit, to).length) return [];
   return [{ sid: s.id, ex: i.ex, to, set: EX[i.ex].load ? { ex: to, load: nearestKit(st.kit, to, i.load ?? 3) } : { ex: to, ...targetFor(to, st.kit) } }];
 }));
 export function useKit(st, now) { const l = kitPlan(st); for (const c of l) Object.assign(st.plan.sessions[c.sid].items.find(i => i.ex === c.ex), c.set, { since: now }); return l; }
+// Turns the kit on. The owner has one, so new and older saves start with it. The empty bar weights are estimates until they are checked.
+export function addKit(st) {
+  const had = !!st.kit; st.kit = { ...COMMON_KIT, ...(had ? { ...st.kit, long: st.kit.long ?? COMMON_KIT.long, bell: st.kit.bell ?? COMMON_KIT.bell, checked: true } : {}), plates: (had ? st.kit : COMMON_KIT).plates.map(p => [...p]) };
+  Object.assign(st.equipment, { kit: had ? st.equipment.kit : true, long_bar: true, kettle: true, handles: true }); st.kitRev = KIT_REV;
+  return had ? [] : useKit(st, 0);
+}
 // After the parts are corrected, planned kit weights move to the nearest one the plates can make.
 export function fitKit(st) { for (const s of Object.values(st.plan.sessions)) for (const i of s.items) if (isKit(i.ex) && i.load != null) i.load = nearestKit(st.kit, i.ex, i.load); }
 export const cleanKit = k => {
   if (!k || !Array.isArray(k.plates)) return null;
   const ok = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b, plates = k.plates.filter(p => Array.isArray(p) && ok(p[0], .25, 10) && ok(p[1], 1, 20) && Number.isInteger(p[1])).map(p => [p[0], p[1]]);
-  return plates.length && plates.length <= 6 && ok(k.bar, 0, 5) && (k.bars === 1 || k.bars === 2) ? { plates, bar: k.bar, bars: k.bars } : null;
+  return plates.length && plates.length <= 6 && ok(k.bar, 0, 5) && (k.bars === 1 || k.bars === 2) ? { plates, bar: k.bar, bars: k.bars, long: ok(k.long, 0, 5) ? k.long : null, bell: ok(k.bell, 0, 5) ? k.bell : null, checked: !!k.checked } : null;
 };
 
 export const alternatives = (id, st, taken = []) => {
@@ -108,8 +116,8 @@ export const alternatives = (id, st, taken = []) => {
 };
 export const targetFor = (id, kit = null) => {
   const e = EX[id];
-  if (isKit(id)) return { min: 8, max: 12, load: nearestKit(kit, id, 3) };
-  if (e.type === 'hold') return { min: e.level > 2 ? 10 : 15, max: e.level > 2 ? 25 : 30, load: null };
+  if (isKit(id) && e.load && e.type !== 'hold') return { min: 8, max: 12, load: nearestKit(kit, id, 3) };
+  if (e.type === 'hold') return { min: e.level > 2 ? 10 : 15, max: e.level > 2 ? 25 : 30, load: e.load ? nearestKit(kit, id, 3) : null };
   if (id === 'chin_up_negative' || id === 'chin_up') return { min: 2, max: 5, load: null };
   return { min: e.level > 2 ? 5 : 8, max: e.level > 2 ? 8 : 12, load: e.load ? 2 : null };
 };

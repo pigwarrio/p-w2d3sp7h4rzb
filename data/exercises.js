@@ -1,5 +1,5 @@
 // Exercise library. `easier`, `harder` and `alts` hold exercise ids.
-// `load: true` means resistance in kg is logged. `hands: 2` means a dumbbell in each hand, and the weight is per hand. `side: true` means targets are per side.
+// `load: true` means resistance in kg is logged. `hands: 2` means a dumbbell in each hand, and the weight is per hand. `tool` is the kit part that holds the plates: short bar unless it says long or bell. `side: true` means targets are per side.
 const E = [];
 const add = (id, name, pattern, o) => E.push({ id, name, pattern, type: 'reps', side: false, load: false, equip: [], alts: [], easier: null, harder: null, video: null, ...o });
 
@@ -17,6 +17,12 @@ add('push_up', 'Push-up', 'Horizontal push', {
   breath: 'In on the way down, out as you push.', mistakes: ['Hips sagging or piking', 'Head dropping forward', 'Rushing the way down'],
   safety: 'Stop the set when your body line breaks. If your wrists ache, make fists on a folded towel.',
   easier: 'incline_push_up', harder: 'backpack_push_up', alts: ['incline_push_up', 'floor_press'], video: ['qoZ6NGEq8_4', 'Major Calisthenics'] });
+add('handle_push_up', 'Push-up on handles', 'Horizontal push', {
+  level: 2, equip: ['kit', 'handles'], primary: 'Chest, triceps', secondary: 'Front shoulders, core',
+  start: 'Set both handles flat on a non-slip floor, slightly wider than your shoulders. Grip them with straight wrists, body in one line.',
+  steps: ['Brace your stomach and squeeze your glutes.', 'Lower until your chest is level with your hands, no deeper.', 'Push away until your arms are straight.'],
+  breath: 'In on the way down, out as you push.', mistakes: ['Handles sliding or tipping', 'Dropping too deep', 'Hips sagging'],
+  safety: 'Lean on the handles first. Use the floor instead if they rock or slide.', easier: 'incline_push_up', harder: 'backpack_push_up', alts: ['push_up', 'incline_push_up'] });
 add('backpack_push_up', 'Backpack push-up', 'Horizontal push', {
   level: 3, load: true, equip: ['backpack'], primary: 'Chest, triceps', secondary: 'Front shoulders, core',
   start: 'Wear the backpack high and tight, then take a normal push-up position.',
@@ -82,6 +88,12 @@ add('dumbbell_row', 'One-arm dumbbell row', 'Horizontal pull', {
   steps: ['Let your arm hang long.', 'Pull your elbow toward your hip.', 'Lower over 2 seconds.'],
   breath: 'Out as you pull, in as you lower.', mistakes: ['Twisting', 'Rounding your back'],
   safety: 'Check that the collars are locked before each set.', easier: 'backpack_row', alts: ['backpack_row', 'towel_row'] });
+add('bar_row', 'Long-bar row', 'Horizontal pull', {
+  level: 2, load: true, tool: 'long', equip: ['kit', 'long_bar'], primary: 'Upper back, lats', secondary: 'Biceps, rear shoulders, lower back',
+  start: 'Hold the long bar with both hands, knees soft. Push your hips back until your body leans well forward, back flat.',
+  steps: ['Let your arms hang long.', 'Pull the bar to your stomach.', 'Pause, then lower over 2 seconds.'],
+  breath: 'Out as you pull, in as you lower.', mistakes: ['Standing up as you pull', 'Rounding your back', 'Jerking the bar'],
+  safety: 'Check every joint of the bar and both collars. If your lower back gets tired, use the one-arm row instead.', easier: 'dumbbell_row', alts: ['dumbbell_row', 'backpack_row', 'towel_row'] });
 add('floor_pulldown', 'Prone towel pulldown', 'Vertical pull', {
   level: 1, equip: ['towel'], primary: 'Lats, mid back', secondary: 'Rear shoulders, lower back',
   start: 'Lie face down, arms overhead, holding a towel stretched tight between your hands.',
@@ -113,6 +125,12 @@ add('backpack_curl', 'Backpack curl', 'Arms', {
   breath: 'Out as you curl.', mistakes: ['Swinging your back', 'Elbows drifting forward'],
   safety: 'Use a load you can move without leaning back.', alts: ['towel_row'] });
 
+add('bar_curl', 'Long-bar curl', 'Arms', {
+  level: 1, load: true, tool: 'long', equip: ['kit', 'long_bar'], primary: 'Biceps', secondary: 'Forearms',
+  start: 'Stand tall with the long bar in both hands, palms facing forward.',
+  steps: ['Keep your elbows by your ribs.', 'Curl toward your chest.', 'Lower over 3 seconds.'],
+  breath: 'Out as you curl, in as you lower.', mistakes: ['Swinging your back', 'Elbows drifting forward'],
+  safety: 'Check every joint of the bar and both collars. Use a weight you can move without leaning back.', alts: ['kit_curl', 'backpack_curl', 'towel_row'] });
 add('kit_curl', 'One-arm dumbbell curl', 'Arms', {
   level: 1, side: true, load: true, equip: ['kit'], primary: 'Biceps', secondary: 'Forearms',
   start: 'Stand tall with the dumbbell in one hand, palm facing forward.',
@@ -173,6 +191,13 @@ add('kit_split_squat', 'Dumbbell split squat', 'Single leg', {
   breath: 'In on the way down, out as you push.', mistakes: ['Feet on one line', 'Front heel lifting', 'Weight drifting away'],
   safety: 'Learn it without weight first. Check the collars, and set the weight down if you lose balance.', easier: 'split_squat', alts: ['split_squat', 'reverse_lunge'] });
 
+add('bell_squat', 'Kettlebell squat', 'Squat', {
+  level: 2, load: true, tool: 'bell', equip: ['kit', 'kettle'], primary: 'Quads, glutes', secondary: 'Core, upper back',
+  start: 'Hold the kettlebell by the sides of its handle, close to your chest, feet about shoulder width.',
+  steps: ['Brace your stomach.', 'Sit down between your hips.', 'Stand up tall.'],
+  breath: 'In on the way down, out as you stand.', mistakes: ['Weight drifting away', 'Knees falling in', 'Rounding your back'],
+  safety: 'Check that the handle is screwed on fully. Set the weight down in front of you if you get stuck.', easier: 'squat', harder: 'kit_split_squat', alts: ['kit_goblet_squat', 'backpack_squat', 'squat'] });
+
 // Hinge
 add('glute_bridge', 'Glute bridge', 'Hip hinge', {
   level: 1, primary: 'Glutes', secondary: 'Hamstrings, core',
@@ -204,6 +229,18 @@ add('kit_rdl', 'Dumbbell Romanian deadlift', 'Hip hinge', {
   steps: ['Push your hips straight back.', 'Keep the weight close to your legs and your back flat.', 'Stop when your hamstrings feel tight, then stand tall.'],
   breath: 'In as you hinge, out as you stand.', mistakes: ['Squatting instead of hinging', 'Rounding your back', 'Weight drifting forward'],
   safety: 'Check that the collars are locked. Stop if you feel it in your lower back.', easier: 'glute_bridge', harder: 'single_leg_rdl', alts: ['backpack_rdl', 'glute_bridge'] });
+add('bar_rdl', 'Long-bar Romanian deadlift', 'Hip hinge', {
+  level: 2, load: true, tool: 'long', equip: ['kit', 'long_bar'], primary: 'Hamstrings, glutes', secondary: 'Back, grip',
+  start: 'Stand tall with the long bar in both hands in front of your thighs, knees soft.',
+  steps: ['Push your hips straight back.', 'Slide the bar down close to your legs, back flat.', 'Stop when your hamstrings feel tight, then stand tall.'],
+  breath: 'In as you hinge, out as you stand.', mistakes: ['Squatting instead of hinging', 'Rounding your back', 'Bar drifting forward'],
+  safety: 'Check every joint of the bar and both collars. Stop if you feel it in your lower back.', easier: 'kit_rdl', harder: 'single_leg_rdl', alts: ['kit_rdl', 'backpack_rdl'] });
+add('bell_deadlift', 'Kettlebell deadlift', 'Hip hinge', {
+  level: 1, load: true, tool: 'bell', equip: ['kit', 'kettle'], primary: 'Glutes, hamstrings', secondary: 'Quads, back, grip',
+  start: 'Stand with the kettlebell on the floor between your feet, feet about shoulder width.',
+  steps: ['Push your hips back and take the handle with both hands.', 'Brace, back flat, and stand up tall.', 'Lower it to the floor the same way, slowly.'],
+  breath: 'In before you lift, out as you stand.', mistakes: ['Rounding your back', 'Lifting with your arms', 'Swinging the weight'],
+  safety: 'Check that the handle is screwed on fully and no plate can move. This handle is for slow lifts only, never for swings.', easier: 'glute_bridge', harder: 'kit_rdl', alts: ['kit_rdl', 'backpack_rdl'] });
 add('single_leg_rdl', 'Single-leg Romanian deadlift', 'Hip hinge', {
   level: 3, side: true, primary: 'Hamstrings, glutes', secondary: 'Balance, core',
   start: 'Stand on one leg with the knee soft.',
@@ -212,6 +249,12 @@ add('single_leg_rdl', 'Single-leg Romanian deadlift', 'Hip hinge', {
   safety: 'Touch a wall for balance.', easier: 'backpack_rdl', alts: ['backpack_rdl', 'single_leg_bridge'] });
 
 // Core
+add('farmer_hold', 'Two-dumbbell hold', 'Core', {
+  level: 2, type: 'hold', load: true, hands: 2, equip: ['kit'], primary: 'Deep core, grip', secondary: 'Upper back, shoulders',
+  start: 'Put a dumbbell on the floor beside each foot. Lift both with your legs and stand tall.',
+  steps: ['Pull your shoulders down and back.', 'Keep your ribs over your hips and look ahead.', 'Hold still, then set both down with a flat back.'],
+  breath: 'Slow, steady breaths.', mistakes: ['Leaning back', 'Shrugging', 'Dropping the weights'],
+  safety: 'Check all four collars, and keep your feet clear. Set them down before your grip gives out.', easier: 'plank', alts: ['side_plank', 'plank'] });
 add('plank', 'Forearm plank', 'Core', {
   level: 1, type: 'hold', primary: 'Deep core', secondary: 'Shoulders, glutes',
   start: 'Elbows under your shoulders, body straight.',
@@ -324,11 +367,14 @@ for (const [id, v] of Object.entries({
   kit_goblet_squat: ['MTQFVOC8Weg', 'AOVALO', 0, 0, 'Shown with a kettlebell. Hold one dumbbell upright instead.'],
   kit_rdl: ['arXn26gvD00', 'Planfit', 0, 0, 'Shown with a barbell. Hold one dumbbell in both hands instead.'],
   kit_curl: ['0of7q0ZQyK8', 'Muscle Motion', 2, 16, 'Shown with two dumbbells. Do one arm at a time.'],
+  bar_rdl: ['arXn26gvD00', 'Planfit'],
+  bar_curl: ['0of7q0ZQyK8', 'Muscle Motion', 2, 16, 'Shown with dumbbells. Hold the long bar with both hands instead.'],
+  handle_push_up: ['IZbDdTZMe5Y', 'MoveQuest', 304, 335, 'Shown on the floor. Hold the handles instead.'],
   kit_split_squat: ['9NsKl_mkTSU', 'AOVALO', 0, 0, 'Same movement. Hold one dumbbell upright at your chest.']
 })) E.find(e => e.id === id).video = v;
 // Muscles lit up on the figure, by exercise. Also used to count weekly sets per area.
-export const MUSCLES = { push_up: 'chest triceps', incline_push_up: 'chest triceps', close_push_up: 'triceps chest', backpack_push_up: 'chest triceps', decline_push_up: 'chest triceps shoulder', floor_press: 'chest triceps', pike_push_up: 'shoulder triceps', pike_hold: 'shoulder', towel_row: 'back biceps', backpack_row: 'back biceps', dumbbell_row: 'back biceps', floor_pulldown: 'back', chin_up_negative: 'back biceps', chin_up: 'back biceps', y_raise: 'back shoulder', backpack_curl: 'biceps', lateral_raise: 'shoulder', squat: 'quads glutes', backpack_squat: 'quads glutes', kit_goblet_squat: 'quads glutes', kit_split_squat: 'quads glutes', kit_curl: 'biceps', kit_rdl: 'hams glutes', split_squat: 'quads glutes', reverse_lunge: 'quads glutes', bulgarian_split_squat: 'quads glutes', calf_raise: 'calves', single_leg_calf_raise: 'calves', glute_bridge: 'glutes hams', single_leg_bridge: 'glutes hams', hamstring_slide: 'hams glutes', backpack_rdl: 'hams glutes', single_leg_rdl: 'hams glutes', plank: 'abs', shoulder_tap: 'abs shoulder', side_plank: 'obliques', dead_bug: 'abs', bird_dog: 'lowback glutes', hollow_hold: 'abs', reverse_crunch: 'abs', frog_stand: 'shoulder abs', balance_stand: 'calves', wall_plank: 'shoulder abs', squat_jump: 'quads glutes calves', high_knees: 'quads', cat_cow: 'lowback', arm_circles: 'shoulder', hip_flexor: 'quads', deep_squat_hold: 'quads', hamstring_stretch: 'hams', child_pose: 'back', chest_stretch: 'chest' };
+export const MUSCLES = { push_up: 'chest triceps', incline_push_up: 'chest triceps', close_push_up: 'triceps chest', backpack_push_up: 'chest triceps', decline_push_up: 'chest triceps shoulder', floor_press: 'chest triceps', pike_push_up: 'shoulder triceps', pike_hold: 'shoulder', towel_row: 'back biceps', backpack_row: 'back biceps', dumbbell_row: 'back biceps', floor_pulldown: 'back', chin_up_negative: 'back biceps', chin_up: 'back biceps', y_raise: 'back shoulder', backpack_curl: 'biceps', lateral_raise: 'shoulder', squat: 'quads glutes', backpack_squat: 'quads glutes', kit_goblet_squat: 'quads glutes', kit_split_squat: 'quads glutes', kit_curl: 'biceps', kit_rdl: 'hams glutes', bar_rdl: 'hams glutes', bell_deadlift: 'glutes hams', bell_squat: 'quads glutes', farmer_hold: 'abs', bar_row: 'back biceps', bar_curl: 'biceps', handle_push_up: 'chest triceps', split_squat: 'quads glutes', reverse_lunge: 'quads glutes', bulgarian_split_squat: 'quads glutes', calf_raise: 'calves', single_leg_calf_raise: 'calves', glute_bridge: 'glutes hams', single_leg_bridge: 'glutes hams', hamstring_slide: 'hams glutes', backpack_rdl: 'hams glutes', single_leg_rdl: 'hams glutes', plank: 'abs', shoulder_tap: 'abs shoulder', side_plank: 'obliques', dead_bug: 'abs', bird_dog: 'lowback glutes', hollow_hold: 'abs', reverse_crunch: 'abs', frog_stand: 'shoulder abs', balance_stand: 'calves', wall_plank: 'shoulder abs', squat_jump: 'quads glutes calves', high_knees: 'quads', cat_cow: 'lowback', arm_circles: 'shoulder', hip_flexor: 'quads', deep_squat_hold: 'quads', hamstring_stretch: 'hams', child_pose: 'back', chest_stretch: 'chest' };
 export const AREAS = [['shoulders', 'Shoulders', 'Rounded front, side and back', ['shoulder']], ['back', 'Back', 'Width and an upright posture', ['back']], ['chest', 'Chest', 'Broad, level with the back', ['chest']], ['arms', 'Arms', 'In proportion, front and back', ['biceps', 'triceps']], ['abs', 'Abs', 'A steady middle, front and sides', ['abs', 'obliques']], ['legs', 'Legs', 'The base: thighs, hips and calves', ['quads', 'glutes', 'hams', 'calves']]];
 export const EXERCISES = E;
 export const EX = Object.fromEntries(E.map(e => [e.id, e]));
-export const EQUIPMENT = { chair: 'Sturdy chair or bench', backpack: 'Backpack', towel: 'Strong towel', pullup_bar: 'Mounted pull-up bar', kit: '15 kg weight kit' };
+export const EQUIPMENT = { chair: 'Sturdy chair or bench', backpack: 'Backpack', towel: 'Strong towel', pullup_bar: 'Mounted pull-up bar', kit: '15 kg weight kit', long_bar: 'Kit: long bar', kettle: 'Kit: kettlebell rod and handle', handles: 'Kit: push-up handles' };

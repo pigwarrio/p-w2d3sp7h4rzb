@@ -25,10 +25,15 @@ export const START = '2026-12-28';
 export const PREP = [['shop', 'Buy the food for week one', 'groceries'], ['pack', 'Load the backpack with 4 kg of books, packed tight', ''], ['bottles', 'Fill two 1 litre bottles for shoulder raises', ''], ['chair', 'Find a chair that does not slide against the wall', ''], ['towel', 'Find a strong towel for rows', ''], ['kit', 'Check the parts of your weight kit', 'kit'], ['watch', 'Watch the demonstrations for Strength A', 'plan'], ['remind', 'Add the reminders to your calendar', 'reminders'], ['bed', 'Lights out at 21:30 on Sunday', '']];
 // Strength goals behind the look, one per main movement: exercise, what counts, three steps. Self-set coaching targets, not norms.
 export const MILESTONES = [['push_up', 'reps', [12, 20, 30]], ['pike_push_up', 'reps', [8, 12, 20]], ['backpack_row', 'load', [6, 10, 14]], ['backpack_squat', 'load', [6, 10, 14]], ['backpack_rdl', 'load', [6, 10, 14]], ['side_plank', 'reps', [20, 35, 50]], ['hollow_hold', 'reps', [20, 40, 60]], ['frog_stand', 'reps', [10, 20, 30]]];
-// What the weight kit takes over once its parts are confirmed. One for one, so weekly sets and balance stay the same.
+// What the weight kit takes over. One for one, so weekly sets and balance stay the same.
 export const KIT_SWAPS = { backpack_rdl: 'kit_rdl', backpack_row: 'dumbbell_row', backpack_squat: 'kit_goblet_squat', incline_push_up: 'floor_press', backpack_curl: 'kit_curl' };
-// Only a starting point for the form: a common 15 kg kit. Plates are [kg, how many], bar is one short bar with its collars.
-export const COMMON_KIT = { plates: [[2, 4], [1.5, 4]], bar: 0.5, bars: 2 };
+// The parts on the seller's list: 4 x 2 kg, 4 x 1.5 kg, two short bars, a connector, one kettlebell rod, two handles, four collars.
+// Plates are [kg, how many]. bar, long and bell are the empty weights of a short bar, the joined long bar, and the rod with a handle. Those three are estimates.
+export const COMMON_KIT = { plates: [[2, 4], [1.5, 4]], bar: 0.5, bars: 2, long: 1, bell: 1, checked: false };
+// Raised when the kit has to be switched on in older saves.
+export const KIT_REV = 1;
+// Kit exercises that are not in the plan but can be swapped in, with the setup each one uses.
+export const KIT_EXTRAS = [['kit_split_squat', 'Dumbbell'], ['bell_deadlift', 'Kettlebell'], ['farmer_hold', 'Two dumbbells'], ['bell_squat', 'Kettlebell'], ['bar_curl', 'Long bar, lighter'], ['bar_row', 'Long bar, heavier'], ['bar_rdl', 'Long bar, heavier'], ['handle_push_up', 'Push-up supports']];
 // Weekday (0 = Sunday) to session id.
 export const WEEK = { 1: 'A', 2: 'L', 3: 'B', 4: 'L', 5: 'C', 6: 'S' };
 export const ROUTINE = {
